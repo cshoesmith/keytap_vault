@@ -1,5 +1,8 @@
 package com.keytap.vault.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -51,6 +54,7 @@ fun LockScreen(
     authState: AuthState,
     lockNotice: String?,
     authError: String?,
+    isBiometricPromptVisible: Boolean = false,
     onAuthenticateClick: () -> Unit,
     onOpenSecuritySettingsClick: () -> Unit,
     onResetVaultClick: () -> Unit
@@ -176,12 +180,20 @@ fun LockScreen(
             }
         }
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+        val hideActionForPrompt = isBiometricPromptVisible &&
+            (authState == AuthState.LOCKED_READY || authState == AuthState.LOCKED_NEEDS_SETUP)
+
+        AnimatedVisibility(
+            visible = !hideActionForPrompt,
+            enter = fadeIn(),
+            exit = fadeOut()
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
             when (authState) {
                 AuthState.LOCKED_NEEDS_SETUP -> {
                     Button(
@@ -285,6 +297,7 @@ fun LockScreen(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
             )
+            }
         }
     }
 

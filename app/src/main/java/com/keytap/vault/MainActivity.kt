@@ -38,6 +38,7 @@ class MainActivity : FragmentActivity() {
     // Prevents auto-locking the vault while a system Bluetooth permission/pairing dialog is open.
     private var skipNextAutoLock = false
     private var hasAutoPromptedBiometric = false
+    private var isBiometricPromptOpen by mutableStateOf(false)
 
     private val bluetoothPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -144,6 +145,7 @@ class MainActivity : FragmentActivity() {
                             authState = uiState.authState,
                             lockNotice = uiState.lockNotice,
                             authError = uiState.authError,
+                            isBiometricPromptVisible = isBiometricPromptOpen,
                             onAuthenticateClick = ::launchBiometricPrompt,
                             onOpenSecuritySettingsClick = ::openSecuritySettings,
                             onResetVaultClick = {
@@ -175,6 +177,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onStop() {
         super.onStop()
+        isBiometricPromptOpen = false
         if (!skipNextAutoLock && !isChangingConfigurations &&
             viewModel.uiState.value.authState == AuthState.UNLOCKED
         ) {
@@ -199,6 +202,7 @@ class MainActivity : FragmentActivity() {
             executor,
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    isBiometricPromptOpen = false
                     val authenticatedCipher = result.cryptoObject?.cipher
                     if (authenticatedCipher != null) {
                         viewModel.onBiometricSuccess(
@@ -211,6 +215,7 @@ class MainActivity : FragmentActivity() {
                 }
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    isBiometricPromptOpen = false
                     if (errorCode != BiometricPrompt.ERROR_NEGATIVE_BUTTON &&
                         errorCode != BiometricPrompt.ERROR_USER_CANCELED
                     ) {
@@ -243,6 +248,7 @@ class MainActivity : FragmentActivity() {
             .setNegativeButtonText("Cancel")
             .build()
 
+        isBiometricPromptOpen = true
         prompt.authenticate(promptInfo, BiometricPrompt.CryptoObject(prepared.cipher))
     }
 
