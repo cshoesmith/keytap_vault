@@ -38,6 +38,18 @@ class HidKeyMapTest {
     }
 
     @Test
+    fun `normalizes multiline text blocks and smart punctuation`() {
+        val raw = "Line 1\r\n“Hello” — it’s\u00A0ok\rLine 3"
+        val normalized = HidKeyMap.normalizeForTextBlock(raw)
+        assertEquals("Line 1\n\"Hello\" - it's ok\nLine 3", normalized)
+        assertTrue(HidKeyMap.findUnsupportedChars(normalized).isEmpty())
+
+        val strokes = HidKeyMap.encode(normalized, pressEnterAfter = false)
+        assertEquals(normalized.length, strokes.size)
+        assertEquals(HidKeyMap.KeyStroke(HidKeyMap.MODIFIER_NONE, HidKeyMap.KEY_ENTER), strokes[6])
+    }
+
+    @Test
     fun `hid keyboard descriptor ends with end collection`() {
         val descriptor = BluetoothHidController.KEYBOARD_REPORT_DESCRIPTOR
         assertTrue(descriptor.isNotEmpty())

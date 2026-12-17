@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardReturn
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BluetoothConnected
@@ -29,9 +31,11 @@ import androidx.compose.material.icons.rounded.BluetoothDisabled
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -77,6 +81,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.keytap.vault.bluetooth.BluetoothHidState
 import com.keytap.vault.bluetooth.HidConnectionStatus
 import com.keytap.vault.bluetooth.HidKeyMap
@@ -99,6 +105,10 @@ fun VaultScreen(
     onCloseSlotEditor: () -> Unit,
     onSaveSlot: (index: Int, label: String, password: String, pressEnterAfter: Boolean) -> Unit,
     onClearSlot: (index: Int) -> Unit,
+    onOpenTextSender: () -> Unit,
+    onCloseTextSender: () -> Unit,
+    onSendTextBlock: (String) -> Unit,
+    onCancelTextBlockSend: () -> Unit,
     onOpenDevicePicker: () -> Unit,
     onCloseDevicePicker: () -> Unit,
     onConnectDevice: (String) -> Unit,
@@ -227,6 +237,7 @@ fun VaultScreen(
                                 isCoolingDown = uiState.cooldownSlotIndex == slot.index,
                                 isAnySending = uiState.sendingSlotIndex != null ||
                                     uiState.cooldownSlotIndex != null ||
+                                    uiState.isSendingTextBlock ||
                                     hidState.isTyping,
                                 onTap = {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -242,6 +253,71 @@ fun VaultScreen(
                 }
             }
 
+            // Temporary text block sender button (or live sending progress bar)
+            if (uiState.isSendingTextBlock) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.5.dp,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "Typing text block to ${hidState.connectedDeviceName ?: "PC"}...",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        OutlinedButton(
+                            onClick = onCancelTextBlockSend,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Stop,
+                                contentDescription = "Stop typing",
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Stop", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+            } else {
+                FilledTonalButton(
+                    onClick = onOpenTextSender,
+                    enabled = uiState.sendingSlotIndex == null && !hidState.isTyping,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Keyboard,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Send Text Block to PC",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+
             Text(
                 text = "Tap any saved slot to type it on Windows • Tap the pencil icon to edit",
                 style = MaterialTheme.typography.labelSmall,
@@ -252,6 +328,15 @@ fun VaultScreen(
                     .padding(bottom = 6.dp)
             )
         }
+    }
+
+    if (uiState.showTextSender) {
+        SendTextBlockDialog(
+            connectedDeviceName = hidState.connectedDeviceName,
+            onDismiss = onCloseTextSender,
+            onUserActivity = onUserActivity,
+            onSendToPc = onSendTextBlock
+        )
     }
 
     val editingIndex = uiState.editingSlotIndex
@@ -646,6 +731,124 @@ private fun PasswordSlotTile(
                         tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
                         modifier = Modifier.size(14.dp)
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SendTextBlockDialog(
+    connectedDeviceName: String?,
+    onDismiss: () -> Unit,
+    onUserActivity: () -> Unit,
+    onSendToPc: (String) -> Unit
+) {
+    var text by remember { mutableStateOf("") }
+    val normalized = remember(text) { HidKeyMap.normalizeForTextBlock(text) }
+    val unsupportedChars = remember(normalized) { HidKeyMap.findUnsupportedChars(normalized) }
+    val canSend = normalized.isNotEmpty() && unsupportedChars.isEmpty()
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            tonalElevation = 6.dp,
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .imePadding()
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Keyboard,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Send Text to PC",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Temporary input to ${connectedDeviceName ?: "connected PC"} • Not saved",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = {
+                        onUserActivity()
+                        text = it
+                    },
+                    placeholder = { Text("Type or paste text to send to your PC...") },
+                    minLines = 6,
+                    maxLines = 10,
+                    isError = unsupportedChars.isNotEmpty(),
+                    supportingText = {
+                        if (unsupportedChars.isNotEmpty()) {
+                            Text(
+                                text = "Unsupported characters: ${unsupportedChars.joinToString(" ")}",
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        } else {
+                            val lineCount = if (normalized.isEmpty()) 0 else normalized.count { it == '\n' } + 1
+                            Text("${normalized.length} chars • $lineCount ${if (lineCount == 1) "line" else "lines"}")
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (text.isNotEmpty()) {
+                        TextButton(
+                            onClick = {
+                                onUserActivity()
+                                text = ""
+                            }
+                        ) {
+                            Text("Clear")
+                        }
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                    TextButton(onClick = onDismiss) {
+                        Text("Cancel")
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Button(
+                        onClick = { onSendToPc(text) },
+                        enabled = canSend,
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.Send,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Send to PC")
+                    }
                 }
             }
         }

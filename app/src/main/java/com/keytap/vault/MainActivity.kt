@@ -116,6 +116,10 @@ class MainActivity : FragmentActivity() {
                             onCloseSlotEditor = viewModel::closeSlotEditor,
                             onSaveSlot = viewModel::saveSlot,
                             onClearSlot = viewModel::clearSlot,
+                            onOpenTextSender = viewModel::openTextSender,
+                            onCloseTextSender = viewModel::closeTextSender,
+                            onSendTextBlock = viewModel::sendTextBlock,
+                            onCancelTextBlockSend = viewModel::cancelTextBlockSend,
                             onOpenDevicePicker = {
                                 if (!viewModel.hidController.hasRequiredPermissions()) {
                                     requestBluetoothPermissions()

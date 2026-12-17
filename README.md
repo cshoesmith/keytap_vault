@@ -10,6 +10,7 @@ An offline, fingerprint-protected Android password safe that stores up to **9 en
 
 ## Features
 - **9 Encrypted Password Slots (3×3 Pad):** Tap any configured slot to type its password directly into the focused field on Windows, with an optional **Press Enter after typing** toggle per slot.
+- **Send Text Block to PC:** Temporary multiline scrollable text modal for typing or pasting ad-hoc blocks of text straight to your PC over Bluetooth (never saved to the vault, closes immediately on send, with a live **Stop** button).
 - **1-Second Anti-Double-Tap Lock:** Locks slot presses for 1 second after typing (showing a green **Sent** checkmark) to prevent accidental double-entry.
 - **Tunable Idle Auto-Lock (`60s` / `120s` / `240s`):** Single top-bar timer button cycles and persists your idle timeout with a live countdown; auto-locks and wipes keys from memory on inactivity or when backgrounded.
 - **Single-PC Bluetooth HID Keyboard:** Filters paired Bluetooth devices to **Computers only**, enforces 1 active computer at a time, automatically connects on first pairing, auto-reconnects on unlock, and warns you if **Caps Lock** is enabled on your PC.

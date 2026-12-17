@@ -10,8 +10,10 @@ import androidx.lifecycle.viewModelScope
 import com.keytap.vault.bluetooth.BluetoothHidController
 import com.keytap.vault.bluetooth.BluetoothHidState
 import com.keytap.vault.bluetooth.HidConnectionStatus
+import com.keytap.vault.bluetooth.HidKeyMap
 import com.keytap.vault.vault.PasswordSlot
 import com.keytap.vault.vault.VaultRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +39,8 @@ data class VaultUiState(
     val editingSlotIndex: Int? = null,
     val sendingSlotIndex: Int? = null,
     val cooldownSlotIndex: Int? = null,
+    val showTextSender: Boolean = false,
+    val isSendingTextBlock: Boolean = false,
     val showDevicePicker: Boolean = false,
     val idleTimeoutSeconds: Int = DEFAULT_IDLE_TIMEOUT_SECONDS,
     val idleSecondsRemaining: Int = DEFAULT_IDLE_TIMEOUT_SECONDS,
@@ -74,6 +78,7 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
 
     private var lastActivityElapsedMs: Long = 0L
     private var idleLockJob: Job? = null
+    private var textBlockSendJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -203,8 +208,11 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
                 val timeoutSeconds = _uiState.value.idleTimeoutSeconds
                 val timeoutMs = timeoutSeconds * 1_000L
 
-                // Don't time out while actively typing a password over Bluetooth
-                if (hidState.value.isTyping || _uiState.value.sendingSlotIndex != null) {
+                // Don't time out while actively typing a password or text block over Bluetooth
+                if (hidState.value.isTyping ||
+                    _uiState.value.sendingSlotIndex != null ||
+                    _uiState.value.isSendingTextBlock
+                ) {
                     lastActivityElapsedMs = SystemClock.elapsedRealtime()
                     _uiState.update { it.copy(idleSecondsRemaining = timeoutSeconds) }
                     continue
@@ -225,6 +233,8 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
     fun lockVault(notice: String? = null) {
         idleLockJob?.cancel()
         idleLockJob = null
+        textBlockSendJob?.cancel()
+        textBlockSendJob = null
         vaultRepository.lock()
         val nextLockedState = if (vaultRepository.hasExistingVault()) {
             AuthState.LOCKED_READY
@@ -239,6 +249,8 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
                 editingSlotIndex = null,
                 sendingSlotIndex = null,
                 cooldownSlotIndex = null,
+                showTextSender = false,
+                isSendingTextBlock = false,
                 showDevicePicker = false,
                 idleSecondsRemaining = timeoutSeconds,
                 lockNotice = notice
@@ -344,7 +356,8 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
 
         if (currentHid.isTyping ||
             _uiState.value.sendingSlotIndex != null ||
-            _uiState.value.cooldownSlotIndex != null
+            _uiState.value.cooldownSlotIndex != null ||
+            _uiState.value.isSendingTextBlock
         ) return
 
         // Mark sending synchronously before launching so rapid double-taps cannot race
@@ -382,6 +395,98 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun openTextSender() {
+        recordUserActivity()
+        if (_uiState.value.isSendingTextBlock || _uiState.value.sendingSlotIndex != null) return
+        val currentHid = hidState.value
+        if (currentHid.status != HidConnectionStatus.CONNECTED) {
+            _uiState.update {
+                it.copy(
+                    showDevicePicker = true,
+                    snackbarMessage = "Connect to your Windows PC over Bluetooth first."
+                )
+            }
+            return
+        }
+        _uiState.update { it.copy(showTextSender = true) }
+    }
+
+    fun closeTextSender() {
+        recordUserActivity()
+        _uiState.update { it.copy(showTextSender = false) }
+    }
+
+    fun sendTextBlock(rawText: String) {
+        recordUserActivity()
+        val normalized = HidKeyMap.normalizeForTextBlock(rawText)
+        if (normalized.isEmpty()) {
+            _uiState.update { it.copy(showTextSender = false) }
+            return
+        }
+
+        val currentHid = hidState.value
+        if (currentHid.status != HidConnectionStatus.CONNECTED) {
+            _uiState.update {
+                it.copy(
+                    showTextSender = false,
+                    showDevicePicker = true,
+                    snackbarMessage = "Connect to your Windows PC over Bluetooth first."
+                )
+            }
+            return
+        }
+
+        if (currentHid.isTyping || _uiState.value.sendingSlotIndex != null || _uiState.value.isSendingTextBlock) {
+            return
+        }
+
+        // Immediately close the modal so we return to the main screen while typing to PC
+        _uiState.update {
+            it.copy(
+                showTextSender = false,
+                isSendingTextBlock = true
+            )
+        }
+
+        textBlockSendJob = viewModelScope.launch {
+            try {
+                val result = hidController.sendPassword(
+                    password = normalized,
+                    pressEnterAfter = false
+                )
+                val message = result.fold(
+                    onSuccess = {
+                        "Sent ${normalized.length} chars to ${currentHid.connectedDeviceName ?: "PC"}"
+                    },
+                    onFailure = { error ->
+                        error.message ?: "Failed to send text over Bluetooth."
+                    }
+                )
+                _uiState.update {
+                    it.copy(
+                        isSendingTextBlock = false,
+                        snackbarMessage = message
+                    )
+                }
+            } catch (_: CancellationException) {
+                _uiState.update {
+                    it.copy(
+                        isSendingTextBlock = false,
+                        snackbarMessage = "Stopped sending text to PC."
+                    )
+                }
+            } finally {
+                textBlockSendJob = null
+                recordUserActivity()
+            }
+        }
+    }
+
+    fun cancelTextBlockSend() {
+        recordUserActivity()
+        textBlockSendJob?.cancel()
+    }
+
     fun setShowDevicePicker(show: Boolean) {
         if (show) {
             hidController.start()
@@ -413,6 +518,7 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         idleLockJob?.cancel()
+        textBlockSendJob?.cancel()
         vaultRepository.lock()
         hidController.release()
         super.onCleared()

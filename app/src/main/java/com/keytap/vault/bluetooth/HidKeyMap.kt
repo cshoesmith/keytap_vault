@@ -76,6 +76,25 @@ object HidKeyMap {
 
     fun isSupported(char: Char): Boolean = char in charMap
 
+    /**
+     * Normalizes pasted multiline text for US HID typing: converts CRLF/CR to LF and replaces
+     * common smart punctuation (smart quotes, dashes, non-breaking spaces) with ASCII equivalents.
+     */
+    fun normalizeForTextBlock(text: String): String {
+        val unifiedLines = text.replace("\r\n", "\n").replace('\r', '\n')
+        return buildString(unifiedLines.length) {
+            for (ch in unifiedLines) {
+                when (ch) {
+                    '\u2018', '\u2019' -> append('\'')
+                    '\u201C', '\u201D' -> append('"')
+                    '\u2013', '\u2014' -> append('-')
+                    '\u00A0' -> append(' ')
+                    else -> append(ch)
+                }
+            }
+        }
+    }
+
     fun findUnsupportedChars(text: String): List<Char> =
         text.filterNot(::isSupported).toList().distinct()
 
