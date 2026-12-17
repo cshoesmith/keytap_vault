@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.BluetoothDisabled
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Refresh
@@ -40,7 +41,6 @@ import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -56,6 +56,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarData
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -128,19 +130,25 @@ fun VaultScreen(
 
     LaunchedEffect(uiState.snackbarMessage) {
         val message = uiState.snackbarMessage ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(message)
+        snackbarHostState.currentSnackbarData?.dismiss()
+        snackbarHostState.showSnackbar(message = message, duration = SnackbarDuration.Short)
         onSnackbarShown()
     }
 
     LaunchedEffect(hidState.lastError) {
         val error = hidState.lastError ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(error)
+        snackbarHostState.currentSnackbarData?.dismiss()
+        snackbarHostState.showSnackbar(message = error, duration = SnackbarDuration.Short)
         onHidErrorShown()
     }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(hostState = snackbarHostState) { data ->
+                VaultSnackbar(data = data)
+            }
+        },
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -925,116 +933,229 @@ private fun EditSlotDialog(
     val unsupportedChars = remember(password) { HidKeyMap.findUnsupportedChars(password) }
     val canSave = password.isNotEmpty() && unsupportedChars.isEmpty()
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = if (slot.isConfigured) {
-                    "Edit Slot ${slot.slotNumber}"
-                } else {
-                    "Set Up Slot ${slot.slotNumber}"
-                },
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = label,
-                    onValueChange = {
-                        onUserActivity()
-                        if (it.length <= 24) label = it
-                    },
-                    label = { Text("Button Label") },
-                    placeholder = { Text("e.g. Windows Login") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = {
-                        onUserActivity()
-                        password = it
-                    },
-                    label = { Text("Password") },
-                    singleLine = true,
-                    isError = unsupportedChars.isNotEmpty(),
-                    visualTransformation = if (showPassword) {
-                        VisualTransformation.None
-                    } else {
-                        PasswordVisualTransformation()
-                    },
-                    trailingIcon = {
-                        IconButton(onClick = { showPassword = !showPassword }) {
-                            Icon(
-                                imageVector = if (showPassword) {
-                                    Icons.Rounded.VisibilityOff
-                                } else {
-                                    Icons.Rounded.Visibility
-                                },
-                                contentDescription = if (showPassword) "Hide password" else "Show password"
-                            )
-                        }
-                    },
-                    supportingText = {
-                        if (unsupportedChars.isNotEmpty()) {
-                            Text(
-                                text = "Unsupported non-US-ASCII characters: ${unsupportedChars.joinToString(" ")}",
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        } else {
-                            Text("Encrypted with AES-256-GCM on this device.")
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Press Enter after typing",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            text = "Automatically submits the login form",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = pressEnterAfter,
-                        onCheckedChange = { pressEnterAfter = it }
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onSave(label, password, pressEnterAfter) },
-                enabled = canSave
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                tonalElevation = 6.dp,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (slot.isConfigured) {
-                    TextButton(onClick = onClear) {
-                        Text("Clear", color = MaterialTheme.colorScheme.error)
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (slot.isConfigured) Icons.Rounded.Edit else Icons.Rounded.Add,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (slot.isConfigured) {
+                                    "Edit Slot ${slot.slotNumber}"
+                                } else {
+                                    "Set Up Slot ${slot.slotNumber}"
+                                },
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Encrypted with AES-256-GCM on this device",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
-                }
-                TextButton(onClick = onDismiss) {
-                    Text("Cancel")
+
+                    OutlinedTextField(
+                        value = label,
+                        onValueChange = {
+                            onUserActivity()
+                            if (it.length <= 24) label = it
+                        },
+                        label = { Text("Button Label") },
+                        placeholder = { Text("e.g. Windows Login") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = {
+                            onUserActivity()
+                            password = it
+                        },
+                        label = { Text("Password") },
+                        singleLine = true,
+                        isError = unsupportedChars.isNotEmpty(),
+                        visualTransformation = if (showPassword) {
+                            VisualTransformation.None
+                        } else {
+                            PasswordVisualTransformation()
+                        },
+                        trailingIcon = {
+                            IconButton(onClick = { showPassword = !showPassword }) {
+                                Icon(
+                                    imageVector = if (showPassword) {
+                                        Icons.Rounded.VisibilityOff
+                                    } else {
+                                        Icons.Rounded.Visibility
+                                    },
+                                    contentDescription = if (showPassword) "Hide password" else "Show password"
+                                )
+                            }
+                        },
+                        supportingText = {
+                            if (unsupportedChars.isNotEmpty()) {
+                                Text(
+                                    text = "Unsupported non-US-ASCII characters: ${unsupportedChars.joinToString(" ")}",
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Press Enter after typing",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = "Automatically submits the login form",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = pressEnterAfter,
+                            onCheckedChange = {
+                                onUserActivity()
+                                pressEnterAfter = it
+                            }
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (slot.isConfigured) {
+                            TextButton(onClick = onClear) {
+                                Text("Clear", color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                        Spacer(modifier = Modifier.weight(1f))
+                        TextButton(onClick = onDismiss) {
+                            Text("Cancel")
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Button(
+                            onClick = { onSave(label, password, pressEnterAfter) },
+                            enabled = canSave,
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("Save")
+                        }
+                    }
                 }
             }
         }
-    )
+    }
+}
+
+@Composable
+private fun VaultSnackbar(data: SnackbarData) {
+    val msg = data.visuals.message
+    val lower = msg.lowercase()
+    val isError = lower.contains("failed") ||
+        lower.contains("lost") ||
+        lower.contains("could not") ||
+        lower.contains("error") ||
+        lower.contains("stopped")
+    val isSuccess = lower.startsWith("sent ") ||
+        lower.startsWith("typed ") ||
+        lower.startsWith("saved ") ||
+        lower.startsWith("connected ")
+
+    val borderColor = when {
+        isError -> MaterialTheme.colorScheme.error.copy(alpha = 0.75f)
+        isSuccess -> Emerald400.copy(alpha = 0.75f)
+        else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+    }
+    val containerColor = when {
+        isError -> MaterialTheme.colorScheme.errorContainer
+        isSuccess -> Emerald900.copy(alpha = 0.92f)
+        else -> MaterialTheme.colorScheme.surfaceVariant
+    }
+    val icon = when {
+        isError -> Icons.Rounded.Warning
+        isSuccess -> Icons.Rounded.CheckCircle
+        else -> Icons.Rounded.Info
+    }
+    val iconTint = when {
+        isError -> MaterialTheme.colorScheme.error
+        isSuccess -> Emerald400
+        else -> MaterialTheme.colorScheme.primary
+    }
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor),
+        shadowElevation = 6.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(20.dp)
+            )
+            Text(
+                text = msg,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
