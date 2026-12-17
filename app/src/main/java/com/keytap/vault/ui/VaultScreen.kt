@@ -771,128 +771,137 @@ private fun SendTextBlockDialog(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
     ) {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            tonalElevation = 6.dp,
+        Box(
             modifier = Modifier
-                .fillMaxWidth(0.92f)
+                .fillMaxSize()
                 .imePadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                tonalElevation = 6.dp,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Keyboard,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Send Text to PC",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Temporary input to ${connectedDeviceName ?: "connected PC"} • Not saved",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = {
-                        onUserActivity()
-                        text = it
-                    },
-                    placeholder = { Text("Type or paste text to send to your PC...") },
-                    minLines = 6,
-                    maxLines = 10,
-                    isError = unsupportedChars.isNotEmpty(),
-                    supportingText = {
-                        if (unsupportedChars.isNotEmpty()) {
-                            Text(
-                                text = "Unsupported characters: ${unsupportedChars.joinToString(" ")}",
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        } else {
-                            val lineCount = if (normalized.isEmpty()) 0 else normalized.count { it == '\n' } + 1
-                            Text("${normalized.length} chars • $lineCount ${if (lineCount == 1) "line" else "lines"}")
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Surface(
-                    color = Amber900.copy(alpha = 0.45f),
-                    border = BorderStroke(1.dp, Amber400.copy(alpha = 0.65f)),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Warning,
+                            imageVector = Icons.Rounded.Keyboard,
                             contentDescription = null,
-                            tint = Amber400,
-                            modifier = Modifier.size(18.dp)
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp)
                         )
-                        Text(
-                            text = "Do not change windows or focus on your PC until typing finishes.",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (text.isNotEmpty()) {
-                        TextButton(
-                            onClick = {
-                                onUserActivity()
-                                text = ""
-                            }
-                        ) {
-                            Text("Clear")
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Send Text to PC",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Temporary to ${connectedDeviceName ?: "PC"} • Not saved",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
-                    Spacer(modifier = Modifier.weight(1f))
-                    TextButton(onClick = onDismiss) {
-                        Text("Cancel")
-                    }
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Button(
-                        onClick = { onSendToPc(text) },
-                        enabled = canSend,
-                        shape = RoundedCornerShape(12.dp)
+
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = {
+                            onUserActivity()
+                            text = it
+                        },
+                        placeholder = { Text("Type or paste text to send to your PC...") },
+                        minLines = 3,
+                        maxLines = 4,
+                        isError = unsupportedChars.isNotEmpty(),
+                        supportingText = {
+                            if (unsupportedChars.isNotEmpty()) {
+                                Text(
+                                    text = "Unsupported characters: ${unsupportedChars.joinToString(" ")}",
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            } else {
+                                val lineCount = if (normalized.isEmpty()) 0 else normalized.count { it == '\n' } + 1
+                                Text("${normalized.length} chars • $lineCount ${if (lineCount == 1) "line" else "lines"}")
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Surface(
+                        color = Amber900.copy(alpha = 0.45f),
+                        border = BorderStroke(1.dp, Amber400.copy(alpha = 0.65f)),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.Send,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Warning,
+                                contentDescription = null,
+                                tint = Amber400,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "Do not switch PC windows until typing finishes.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (text.isNotEmpty()) {
+                            TextButton(
+                                onClick = {
+                                    onUserActivity()
+                                    text = ""
+                                }
+                            ) {
+                                Text("Clear")
+                            }
+                        }
+                        Spacer(modifier = Modifier.weight(1f))
+                        TextButton(onClick = onDismiss) {
+                            Text("Cancel")
+                        }
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Send to PC")
+                        Button(
+                            onClick = { onSendToPc(text) },
+                            enabled = canSend,
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.Send,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Send to PC")
+                        }
                     }
                 }
             }
