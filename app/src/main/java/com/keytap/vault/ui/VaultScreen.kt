@@ -273,14 +273,23 @@ fun VaultScreen(
                             strokeWidth = 2.5.dp,
                             color = MaterialTheme.colorScheme.primary
                         )
-                        Text(
-                            text = "Typing text block to ${hidState.connectedDeviceName ?: "PC"}...",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Typing text to ${hidState.connectedDeviceName ?: "PC"}...",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "Do not switch windows on your PC",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Amber400,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                         OutlinedButton(
                             onClick = onCancelTextBlockSend,
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
@@ -815,6 +824,31 @@ private fun SendTextBlockDialog(
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                Surface(
+                    color = Amber900.copy(alpha = 0.45f),
+                    border = BorderStroke(1.dp, Amber400.copy(alpha = 0.65f)),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Warning,
+                            contentDescription = null,
+                            tint = Amber400,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Do not change windows or focus on your PC until typing finishes.",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
