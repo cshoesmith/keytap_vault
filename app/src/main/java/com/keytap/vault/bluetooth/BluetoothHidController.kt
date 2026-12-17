@@ -568,7 +568,8 @@ class BluetoothHidController(context: Context) {
     suspend fun sendPassword(
         password: String,
         pressEnterAfter: Boolean,
-        fastMode: Boolean = false
+        fastMode: Boolean = false,
+        onProgress: ((sentChars: Int, totalChars: Int) -> Unit)? = null
     ): Result<Unit> =
         sendMutex.withLock {
             withContext(Dispatchers.IO) {
@@ -591,6 +592,7 @@ class BluetoothHidController(context: Context) {
                 val upDelayMs = if (fastMode) FAST_KEY_UP_DELAY_MS else KEY_DELAY_MS
 
                 _state.update { it.copy(isTyping = true, lastError = null) }
+                onProgress?.invoke(0, keyStrokes.size)
                 try {
                     // Ensure all keys start released
                     proxy.sendReport(target, REPORT_ID_KEYBOARD.toInt(), EMPTY_REPORT)
@@ -622,6 +624,7 @@ class BluetoothHidController(context: Context) {
                                 IllegalStateException("Lost Bluetooth connection while releasing key.")
                             )
                         }
+                        onProgress?.invoke(i + 1, keyStrokes.size)
                         delay(if (needsExtraSettle) FAST_SETTLE_DELAY_MS else upDelayMs)
                     }
                     Result.success(Unit)

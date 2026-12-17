@@ -41,13 +41,25 @@ data class VaultUiState(
     val cooldownSlotIndex: Int? = null,
     val showTextSender: Boolean = false,
     val isSendingTextBlock: Boolean = false,
+    val textBlockSentChars: Int = 0,
+    val textBlockTotalChars: Int = 0,
     val showDevicePicker: Boolean = false,
     val idleTimeoutSeconds: Int = DEFAULT_IDLE_TIMEOUT_SECONDS,
     val idleSecondsRemaining: Int = DEFAULT_IDLE_TIMEOUT_SECONDS,
     val lockNotice: String? = null,
     val authError: String? = null,
     val snackbarMessage: String? = null
-)
+) {
+    val textBlockProgress: Float
+        get() = if (textBlockTotalChars > 0) {
+            (textBlockSentChars.toFloat() / textBlockTotalChars.toFloat()).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+
+    val textBlockPercent: Int
+        get() = (textBlockProgress * 100f).toInt().coerceIn(0, 100)
+}
 
 val IDLE_TIMEOUT_OPTIONS = listOf(60, 120, 240)
 const val DEFAULT_IDLE_TIMEOUT_SECONDS = 60
@@ -251,6 +263,8 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
                 cooldownSlotIndex = null,
                 showTextSender = false,
                 isSendingTextBlock = false,
+                textBlockSentChars = 0,
+                textBlockTotalChars = 0,
                 showDevicePicker = false,
                 idleSecondsRemaining = timeoutSeconds,
                 lockNotice = notice
@@ -444,7 +458,9 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update {
             it.copy(
                 showTextSender = false,
-                isSendingTextBlock = true
+                isSendingTextBlock = true,
+                textBlockSentChars = 0,
+                textBlockTotalChars = normalized.length
             )
         }
 
@@ -453,7 +469,15 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
                 val result = hidController.sendPassword(
                     password = normalized,
                     pressEnterAfter = false,
-                    fastMode = true
+                    fastMode = true,
+                    onProgress = { sent, total ->
+                        _uiState.update {
+                            it.copy(
+                                textBlockSentChars = sent,
+                                textBlockTotalChars = total
+                            )
+                        }
+                    }
                 )
                 val message = result.fold(
                     onSuccess = {
@@ -466,6 +490,8 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update {
                     it.copy(
                         isSendingTextBlock = false,
+                        textBlockSentChars = 0,
+                        textBlockTotalChars = 0,
                         snackbarMessage = message
                     )
                 }
@@ -473,6 +499,8 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update {
                     it.copy(
                         isSendingTextBlock = false,
+                        textBlockSentChars = 0,
+                        textBlockTotalChars = 0,
                         snackbarMessage = "Stopped sending text to PC."
                     )
                 }
