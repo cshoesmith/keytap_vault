@@ -78,7 +78,7 @@ fun SplashScreen() {
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "by craftbeers.app",
+                text = "by Craftbeers.app",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 0.5.sp,

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -56,15 +57,18 @@ fun LockScreen(
 ) {
     var showResetConfirm by remember { mutableStateOf(false) }
 
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .padding(24.dp),
-        contentAlignment = Alignment.Center
+            .systemBarsPadding()
+            .padding(horizontal = 24.dp, vertical = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -91,7 +95,7 @@ fun LockScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(22.dp))
 
             Text(
                 text = "KeyTap Vault",
@@ -100,7 +104,16 @@ fun LockScreen(
                 color = MaterialTheme.colorScheme.onBackground
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Text(
+                text = "by Craftbeers.app",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.primary
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
 
             val subtitle = when (authState) {
                 AuthState.LOCKED_NEEDS_SETUP ->
@@ -161,16 +174,21 @@ fun LockScreen(
                     )
                 }
             }
+        }
 
-            Spacer(modifier = Modifier.height(32.dp))
-
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             when (authState) {
                 AuthState.LOCKED_NEEDS_SETUP -> {
                     Button(
                         onClick = onAuthenticateClick,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(54.dp),
+                            .height(56.dp),
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         Icon(
@@ -192,7 +210,7 @@ fun LockScreen(
                         onClick = onAuthenticateClick,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(54.dp),
+                            .height(56.dp),
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         Icon(
@@ -214,7 +232,7 @@ fun LockScreen(
                         onClick = onOpenSecuritySettingsClick,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(54.dp),
+                            .height(56.dp),
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         Text(
@@ -234,7 +252,7 @@ fun LockScreen(
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(54.dp),
+                            .height(56.dp),
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         Text(
@@ -250,7 +268,7 @@ fun LockScreen(
                         onClick = onOpenSecuritySettingsClick,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp),
+                            .height(54.dp),
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         Text("Check Device Security Settings")
@@ -260,7 +278,7 @@ fun LockScreen(
                 AuthState.UNLOCKED -> Unit
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             Text(
                 text = "AES-256-GCM • Android Keystore • Offline Only",

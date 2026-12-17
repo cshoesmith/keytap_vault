@@ -1,4 +1,4 @@
-# KeyTap Vault — *by craftbeers.app*
+# KeyTap Vault — *by Craftbeers.app*
 
 An offline, fingerprint-protected Android password safe that stores up to **9 encrypted passwords** and types them directly into a **Windows PC** over Bluetooth as a standard HID keyboard—no drivers or Windows companion software required.
 
