@@ -565,7 +565,11 @@ class BluetoothHidController(context: Context) {
     }
 
     @SuppressLint("MissingPermission")
-    suspend fun sendPassword(password: String, pressEnterAfter: Boolean): Result<Unit> =
+    suspend fun sendPassword(
+        password: String,
+        pressEnterAfter: Boolean,
+        fastMode: Boolean = false
+    ): Result<Unit> =
         sendMutex.withLock {
             withContext(Dispatchers.IO) {
                 val proxy = hidDevice
@@ -583,6 +587,9 @@ class BluetoothHidController(context: Context) {
                     return@withContext Result.failure(e)
                 }
 
+                val downDelayMs = if (fastMode) FAST_KEY_DOWN_DELAY_MS else KEY_DELAY_MS
+                val upDelayMs = if (fastMode) FAST_KEY_UP_DELAY_MS else KEY_DELAY_MS
+
                 _state.update { it.copy(isTyping = true, lastError = null) }
                 try {
                     // Ensure all keys start released
@@ -590,7 +597,14 @@ class BluetoothHidController(context: Context) {
                     delay(KEY_DELAY_MS)
 
                     val report = ByteArray(8)
-                    for (stroke in keyStrokes) {
+                    for (i in keyStrokes.indices) {
+                        val stroke = keyStrokes[i]
+                        val nextStroke = keyStrokes.getOrNull(i + 1)
+                        val needsExtraSettle = fastMode && (
+                            stroke.keyCode == HidKeyMap.KEY_ENTER ||
+                                nextStroke?.keyCode == stroke.keyCode
+                            )
+
                         report[0] = stroke.modifier
                         report[1] = 0
                         report[2] = stroke.keyCode
@@ -600,7 +614,7 @@ class BluetoothHidController(context: Context) {
                                 IllegalStateException("Lost Bluetooth connection while typing.")
                             )
                         }
-                        delay(KEY_DELAY_MS)
+                        delay(downDelayMs)
 
                         val upOk = proxy.sendReport(target, REPORT_ID_KEYBOARD.toInt(), EMPTY_REPORT)
                         if (!upOk) {
@@ -608,7 +622,7 @@ class BluetoothHidController(context: Context) {
                                 IllegalStateException("Lost Bluetooth connection while releasing key.")
                             )
                         }
-                        delay(KEY_DELAY_MS)
+                        delay(if (needsExtraSettle) FAST_SETTLE_DELAY_MS else upDelayMs)
                     }
                     Result.success(Unit)
                 } finally {
@@ -699,6 +713,9 @@ class BluetoothHidController(context: Context) {
         private const val REPORT_ID_KEYBOARD: Byte = 0x01
         private const val CAPS_LOCK_LED_BIT = 0x02
         private const val KEY_DELAY_MS = 18L
+        private const val FAST_KEY_DOWN_DELAY_MS = 7L
+        private const val FAST_KEY_UP_DELAY_MS = 6L
+        private const val FAST_SETTLE_DELAY_MS = 12L
 
         private val EMPTY_REPORT = ByteArray(8)
 

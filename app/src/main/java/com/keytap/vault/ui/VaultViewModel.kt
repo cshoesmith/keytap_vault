@@ -452,7 +452,8 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val result = hidController.sendPassword(
                     password = normalized,
-                    pressEnterAfter = false
+                    pressEnterAfter = false,
+                    fastMode = true
                 )
                 val message = result.fold(
                     onSuccess = {
