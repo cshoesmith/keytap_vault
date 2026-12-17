@@ -15,6 +15,9 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -71,33 +74,64 @@ class BluetoothHidController(context: Context) {
     private val bluetoothAdapter: BluetoothAdapter? = bluetoothManager?.adapter
 
     private val callbackExecutor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val sendMutex = Mutex()
 
     private var hidDevice: BluetoothHidDevice? = null
     private var connectedDevice: BluetoothDevice? = null
     private var isProxyRequested = false
+    private var isRegisteringApp = false
+    private var registerRetryCount = 0
+    private var pendingConnectAddress: String? = null
     private var isBondReceiverRegistered = false
     private var userManuallyDisconnected = false
 
     private val bondStateReceiver = object : BroadcastReceiver() {
         @SuppressLint("MissingPermission")
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action != BluetoothDevice.ACTION_BOND_STATE_CHANGED) return
-            val bondState = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.ERROR)
-            if (bondState == BluetoothDevice.BOND_BONDED || bondState == BluetoothDevice.BOND_NONE) {
-                refreshPairedDevices()
-            }
-            if (bondState == BluetoothDevice.BOND_BONDED && hasConnectPermission()) {
-                val device = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
-                } else {
-                    @Suppress("DEPRECATION")
-                    intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+            when (intent.action) {
+                BluetoothAdapter.ACTION_STATE_CHANGED -> {
+                    val btState = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)
+                    if (btState == BluetoothAdapter.STATE_OFF || btState == BluetoothAdapter.STATE_TURNING_OFF) {
+                        Log.d(TAG, "Bluetooth adapter turned off; resetting HID state")
+                        hidDevice = null
+                        connectedDevice = null
+                        isProxyRequested = false
+                        isRegisteringApp = false
+                        registerRetryCount = 0
+                        _state.update {
+                            it.copy(
+                                status = HidConnectionStatus.BLUETOOTH_DISABLED,
+                                isHidRegistered = false,
+                                connectedDeviceName = null,
+                                connectedDeviceAddress = null,
+                                isHostCapsLockOn = false
+                            )
+                        }
+                    } else if (btState == BluetoothAdapter.STATE_ON) {
+                        Log.d(TAG, "Bluetooth adapter turned on; re-initializing HID profile")
+                        start()
+                    }
                 }
-                val isComputer =
-                    device?.bluetoothClass?.majorDeviceClass == BluetoothClass.Device.Major.COMPUTER
-                if (device != null && isComputer && connectedDevice == null && _state.value.isHidRegistered) {
-                    connectToDevice(device.address)
+
+                BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
+                    val bondState = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.ERROR)
+                    if (bondState == BluetoothDevice.BOND_BONDED || bondState == BluetoothDevice.BOND_NONE) {
+                        refreshPairedDevices()
+                    }
+                    if (bondState == BluetoothDevice.BOND_BONDED && hasConnectPermission()) {
+                        val device = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                        } else {
+                            @Suppress("DEPRECATION")
+                            intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                        }
+                        val isComputer =
+                            device?.bluetoothClass?.majorDeviceClass == BluetoothClass.Device.Major.COMPUTER
+                        if (device != null && isComputer && connectedDevice == null) {
+                            connectToDevice(device.address)
+                        }
+                    }
                 }
             }
         }
@@ -113,6 +147,11 @@ class BluetoothHidController(context: Context) {
 
     private val hidCallback = object : BluetoothHidDevice.Callback() {
         override fun onAppStatusChanged(pluggedDevice: BluetoothDevice?, registered: Boolean) {
+            Log.d(TAG, "onAppStatusChanged: registered=$registered, plugged=${pluggedDevice?.address}")
+            isRegisteringApp = false
+            if (registered) {
+                registerRetryCount = 0
+            }
             _state.update { current ->
                 current.copy(
                     isHidRegistered = registered,
@@ -121,12 +160,18 @@ class BluetoothHidController(context: Context) {
                         current.status == HidConnectionStatus.INITIALIZING -> HidConnectionStatus.DISCONNECTED
                         else -> current.status
                     },
-                    lastError = if (!registered) "HID keyboard profile was unregistered" else null
+                    lastError = if (!registered) null else null
                 )
             }
             if (registered) {
                 refreshPairedDevices()
-                autoConnectSavedHostIfAvailable()
+                val pending = pendingConnectAddress
+                if (pending != null) {
+                    pendingConnectAddress = null
+                    mainHandler.post { connectToDevice(pending) }
+                } else {
+                    mainHandler.post { autoConnectSavedHostIfAvailable() }
+                }
             }
         }
 
@@ -213,47 +258,26 @@ class BluetoothHidController(context: Context) {
         @SuppressLint("MissingPermission")
         override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
             if (profile != BluetoothProfile.HID_DEVICE) return
+            Log.d(TAG, "onServiceConnected: HID_DEVICE proxy acquired")
             val deviceProxy = proxy as BluetoothHidDevice
             hidDevice = deviceProxy
+            isProxyRequested = false
 
             if (!hasConnectPermission()) {
                 _state.update { it.copy(status = HidConnectionStatus.PERMISSION_REQUIRED) }
                 return
             }
 
-            val sdpSettings = BluetoothHidDeviceAppSdpSettings(
-                "KeyTap Vault",
-                "Encrypted Bluetooth Password Keyboard",
-                "KeyTap",
-                BluetoothHidDevice.SUBCLASS1_KEYBOARD,
-                KEYBOARD_REPORT_DESCRIPTOR
-            )
-
-            val registered = deviceProxy.registerApp(
-                sdpSettings,
-                null,
-                null,
-                callbackExecutor,
-                hidCallback
-            )
-
-            if (!registered) {
-                _state.update {
-                    it.copy(
-                        status = HidConnectionStatus.DISCONNECTED,
-                        lastError = "Could not register Bluetooth HID keyboard profile."
-                    )
-                }
-            } else {
-                refreshPairedDevices()
-            }
+            registerHidApp(deviceProxy)
         }
 
         override fun onServiceDisconnected(profile: Int) {
             if (profile != BluetoothProfile.HID_DEVICE) return
+            Log.w(TAG, "onServiceDisconnected: HID_DEVICE")
             hidDevice = null
             connectedDevice = null
             isProxyRequested = false
+            isRegisteringApp = false
             _state.update {
                 it.copy(
                     status = HidConnectionStatus.DISCONNECTED,
@@ -262,6 +286,60 @@ class BluetoothHidController(context: Context) {
                     connectedDeviceAddress = null,
                     isHostCapsLockOn = false
                 )
+            }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun registerHidApp(deviceProxy: BluetoothHidDevice) {
+        if (!hasConnectPermission()) return
+        if (_state.value.isHidRegistered || isRegisteringApp) return
+
+        isRegisteringApp = true
+        val sdpSettings = BluetoothHidDeviceAppSdpSettings(
+            "KeyTap Vault",
+            "Encrypted Bluetooth Password Keyboard",
+            "KeyTap",
+            BluetoothHidDevice.SUBCLASS1_KEYBOARD,
+            KEYBOARD_REPORT_DESCRIPTOR
+        )
+
+        val initiated = try {
+            deviceProxy.registerApp(
+                sdpSettings,
+                null,
+                null,
+                callbackExecutor,
+                hidCallback
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "registerApp threw exception", e)
+            false
+        }
+
+        Log.d(TAG, "registerApp returned=$initiated (attempt=${registerRetryCount + 1})")
+
+        if (initiated) {
+            refreshPairedDevices()
+        } else {
+            isRegisteringApp = false
+            if (registerRetryCount < MAX_REGISTER_RETRIES) {
+                registerRetryCount += 1
+                mainHandler.postDelayed({
+                    val proxy = hidDevice
+                    if (proxy != null && !_state.value.isHidRegistered) {
+                        registerHidApp(proxy)
+                    }
+                }, REGISTER_RETRY_DELAY_MS)
+            } else {
+                registerRetryCount = 0
+                pendingConnectAddress = null
+                _state.update {
+                    it.copy(
+                        status = HidConnectionStatus.DISCONNECTED,
+                        lastError = "Could not register Bluetooth keyboard profile. Try toggling Bluetooth off and on."
+                    )
+                }
             }
         }
     }
@@ -311,9 +389,14 @@ class BluetoothHidController(context: Context) {
         ensureBondReceiverRegistered()
         refreshPairedDevices()
 
-        if (hidDevice != null) {
-            if (_state.value.status == HidConnectionStatus.BLUETOOTH_DISABLED ||
-                _state.value.status == HidConnectionStatus.PERMISSION_REQUIRED
+        val existingProxy = hidDevice
+        if (existingProxy != null) {
+            if (!_state.value.isHidRegistered) {
+                registerRetryCount = 0
+                registerHidApp(existingProxy)
+            } else if (_state.value.status == HidConnectionStatus.BLUETOOTH_DISABLED ||
+                _state.value.status == HidConnectionStatus.PERMISSION_REQUIRED ||
+                _state.value.status == HidConnectionStatus.INITIALIZING
             ) {
                 _state.update {
                     it.copy(
@@ -414,14 +497,6 @@ class BluetoothHidController(context: Context) {
             _state.update { it.copy(status = HidConnectionStatus.PERMISSION_REQUIRED) }
             return
         }
-        if (proxy == null || !_state.value.isHidRegistered) {
-            start()
-            _state.update {
-                it.copy(lastError = "Bluetooth keyboard profile is still initializing. Try again in a moment.")
-            }
-            return
-        }
-
         val target = adapter.bondedDevices?.firstOrNull { it.address == address }
         if (target == null) {
             _state.update { it.copy(lastError = "Selected computer is no longer paired.") }
@@ -429,7 +504,26 @@ class BluetoothHidController(context: Context) {
             return
         }
 
+        val targetName = target.name?.takeIf { n -> n.isNotBlank() } ?: target.address
         userManuallyDisconnected = false
+        saveHostPc(target.address, targetName)
+
+        if (proxy == null || !_state.value.isHidRegistered) {
+            // Queue the connection and immediately re-initialize/register the HID profile
+            pendingConnectAddress = address
+            _state.update {
+                it.copy(
+                    status = HidConnectionStatus.CONNECTING,
+                    connectedDeviceName = targetName,
+                    connectedDeviceAddress = target.address,
+                    lastError = null
+                )
+            }
+            start()
+            return
+        }
+
+        pendingConnectAddress = null
 
         // Enforce only 1 connected computer at a time
         val current = connectedDevice
@@ -437,9 +531,6 @@ class BluetoothHidController(context: Context) {
             proxy.disconnect(current)
             connectedDevice = null
         }
-
-        val targetName = target.name?.takeIf { n -> n.isNotBlank() } ?: target.address
-        saveHostPc(target.address, targetName)
 
         _state.update {
             it.copy(
@@ -451,6 +542,7 @@ class BluetoothHidController(context: Context) {
         }
 
         val initiated = proxy.connect(target)
+        Log.d(TAG, "proxy.connect($targetName) returned=$initiated")
         if (!initiated) {
             _state.update {
                 it.copy(
@@ -537,7 +629,10 @@ class BluetoothHidController(context: Context) {
 
     private fun ensureBondReceiverRegistered() {
         if (isBondReceiverRegistered) return
-        val filter = IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
+        val filter = IntentFilter().apply {
+            addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
+            addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             appContext.registerReceiver(bondStateReceiver, filter, Context.RECEIVER_EXPORTED)
         } else {
@@ -548,6 +643,8 @@ class BluetoothHidController(context: Context) {
 
     @SuppressLint("MissingPermission")
     fun release() {
+        mainHandler.removeCallbacksAndMessages(null)
+        pendingConnectAddress = null
         if (isBondReceiverRegistered) {
             try {
                 appContext.unregisterReceiver(bondStateReceiver)
@@ -567,6 +664,7 @@ class BluetoothHidController(context: Context) {
         hidDevice = null
         connectedDevice = null
         isProxyRequested = false
+        isRegisteringApp = false
         callbackExecutor.shutdownNow()
     }
 
@@ -590,9 +688,13 @@ class BluetoothHidController(context: Context) {
     }
 
     companion object {
+        private const val TAG = "KeyTapHid"
         private const val HOST_PREFS_NAME = "keytap_bt_host"
         private const val KEY_HOST_ADDRESS = "last_host_pc_address"
         private const val KEY_HOST_NAME = "last_host_pc_name"
+
+        private const val MAX_REGISTER_RETRIES = 3
+        private const val REGISTER_RETRY_DELAY_MS = 500L
 
         private const val REPORT_ID_KEYBOARD: Byte = 0x01
         private const val CAPS_LOCK_LED_BIT = 0x02
