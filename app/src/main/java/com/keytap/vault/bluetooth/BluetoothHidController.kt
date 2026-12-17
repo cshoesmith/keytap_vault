@@ -168,9 +168,9 @@ class BluetoothHidController(context: Context) {
                 val pending = pendingConnectAddress
                 if (pending != null) {
                     pendingConnectAddress = null
-                    mainHandler.post { connectToDevice(pending) }
+                    mainHandler.postDelayed({ connectToDevice(pending) }, 250L)
                 } else {
-                    mainHandler.post { autoConnectSavedHostIfAvailable() }
+                    mainHandler.postDelayed({ autoConnectSavedHostIfAvailable() }, AUTO_CONNECT_SETTLE_DELAY_MS)
                 }
             }
         }
@@ -470,12 +470,15 @@ class BluetoothHidController(context: Context) {
     @SuppressLint("MissingPermission")
     private fun autoConnectSavedHostIfAvailable() {
         if (userManuallyDisconnected || connectedDevice != null) return
+        if (_state.value.status == HidConnectionStatus.CONNECTED ||
+            _state.value.status == HidConnectionStatus.CONNECTING
+        ) return
         val savedAddress = hostPrefs.getString(KEY_HOST_ADDRESS, null) ?: return
         val adapter = bluetoothAdapter ?: return
         if (!hasConnectPermission() || !adapter.isEnabled) return
         val stillBonded = adapter.bondedDevices?.any { it.address == savedAddress } == true
         if (stillBonded) {
-            connectToDevice(savedAddress)
+            connectToDevice(savedAddress, silent = true)
         }
     }
 
@@ -490,7 +493,7 @@ class BluetoothHidController(context: Context) {
     }
 
     @SuppressLint("MissingPermission")
-    fun connectToDevice(address: String) {
+    fun connectToDevice(address: String, silent: Boolean = false) {
         val adapter = bluetoothAdapter ?: return
         val proxy = hidDevice
         if (!hasConnectPermission()) {
@@ -499,7 +502,9 @@ class BluetoothHidController(context: Context) {
         }
         val target = adapter.bondedDevices?.firstOrNull { it.address == address }
         if (target == null) {
-            _state.update { it.copy(lastError = "Selected computer is no longer paired.") }
+            if (!silent) {
+                _state.update { it.copy(lastError = "Selected computer is no longer paired.") }
+            }
             refreshPairedDevices()
             return
         }
@@ -525,6 +530,32 @@ class BluetoothHidController(context: Context) {
 
         pendingConnectAddress = null
 
+        // Avoid redundant connect() calls if already connected or connecting to this PC
+        val currentState = proxy.getConnectionState(target)
+        if (currentState == BluetoothProfile.STATE_CONNECTED) {
+            connectedDevice = target
+            _state.update {
+                it.copy(
+                    status = HidConnectionStatus.CONNECTED,
+                    connectedDeviceName = targetName,
+                    connectedDeviceAddress = target.address,
+                    lastError = null
+                )
+            }
+            return
+        }
+        if (currentState == BluetoothProfile.STATE_CONNECTING) {
+            _state.update {
+                it.copy(
+                    status = HidConnectionStatus.CONNECTING,
+                    connectedDeviceName = targetName,
+                    connectedDeviceAddress = target.address,
+                    lastError = null
+                )
+            }
+            return
+        }
+
         // Enforce only 1 connected computer at a time
         val current = connectedDevice
         if (current != null && current.address != target.address) {
@@ -542,14 +573,18 @@ class BluetoothHidController(context: Context) {
         }
 
         val initiated = proxy.connect(target)
-        Log.d(TAG, "proxy.connect($targetName) returned=$initiated")
+        Log.d(TAG, "proxy.connect($targetName, silent=$silent) returned=$initiated")
         if (!initiated) {
             _state.update {
                 it.copy(
                     status = HidConnectionStatus.DISCONNECTED,
                     connectedDeviceName = null,
                     connectedDeviceAddress = null,
-                    lastError = "Connection failed. Make sure Bluetooth is open on your Windows PC."
+                    lastError = if (silent) {
+                        null
+                    } else {
+                        "Connection failed. Make sure Bluetooth is open on your Windows PC."
+                    }
                 )
             }
         }
@@ -712,6 +747,7 @@ class BluetoothHidController(context: Context) {
 
         private const val MAX_REGISTER_RETRIES = 3
         private const val REGISTER_RETRY_DELAY_MS = 500L
+        private const val AUTO_CONNECT_SETTLE_DELAY_MS = 450L
 
         private const val REPORT_ID_KEYBOARD: Byte = 0x01
         private const val CAPS_LOCK_LED_BIT = 0x02
