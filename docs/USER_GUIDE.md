@@ -29,21 +29,36 @@
 
 ---
 
-## 3. Pairing with a Windows PC
+## 3. First-Time Bluetooth Setup (Phone + Windows 10/11)
 
-### First-Time Pairing
-1. Unlock **KeyTap Vault** with your fingerprint.
-2. Tap **Connect PC** on the status card (if prompted, allow **Nearby Devices** Bluetooth permissions).
-3. Tap **Make Discoverable** (makes your phone visible for 2 minutes).
-4. On your Windows PC, open **Settings → Bluetooth & devices → Add device → Bluetooth**.
-5. Select your phone's Bluetooth name (shown right inside the **Connect Windows PC** sheet) and confirm the pairing PIN on both devices.
-6. **KeyTap Vault** automatically detects the new pairing, connects as a Bluetooth keyboard, closes the Connect sheet, and displays your PC name in green (**Connected as keyboard**).
+![First-Time Bluetooth Setup Walkthrough](images/guide-bluetooth-setup.png)
+
+You only need to pair your phone and Windows PC **once**. No drivers or Windows software are required—Windows treats your phone as a standard Bluetooth keyboard.
+
+### Before You Start
+- Turn **Bluetooth ON** on both your Android phone and your Windows PC.
+- Keep **KeyTap Vault unlocked** on your phone during pairing so Windows detects its Bluetooth HID keyboard service immediately.
+- **Good to know:** Windows will display your **phone's own Bluetooth name** (for example, `Galaxy S26 Ultra` or `Pixel 9`), **not** `"KeyTap Vault"`. The exact name to look for is shown inside the **Connect Windows PC** sheet.
+
+### Step-by-Step First-Time Pairing
+1. **Open the PC Picker (On Phone):** Unlock **KeyTap Vault** with your fingerprint and tap **Connect PC**.
+2. **Allow Bluetooth Permissions (On Phone):** On Android 12+, tap **Allow** when prompted for **Nearby Devices** so KeyTap Vault can act as a Bluetooth keyboard.
+3. **Make Your Phone Discoverable (On Phone):** Tap **Make Discoverable** and confirm the Android dialog (makes your phone visible for 2 minutes).
+4. **Add Device on Windows (On PC):**
+   - **Windows 11:** Open **Settings → Bluetooth & devices → Add device → Bluetooth**.
+   - **Windows 10:** Open **Settings → Devices → Bluetooth & other devices → Add Bluetooth or other device → Bluetooth**.
+5. **Select Your Phone & Confirm PIN:** Click your phone's Bluetooth name in Windows, verify the matching 6-digit PIN on both screens, and tap **Pair / Connect** on both devices.
+6. **Automatic Connection:** As soon as pairing completes, **KeyTap Vault** automatically detects the new computer, connects as its Bluetooth keyboard, closes the Connect sheet, and shows your PC name in green (**Connected as keyboard**).
+
+### Already Paired to Your PC Previously?
+- If your phone and Windows PC were already paired before installing KeyTap Vault, open **Connect PC** and simply tap your computer under **Paired Computers**.
+- *Tip:* If your PC was paired long ago (e.g., for Phone Link or file transfer) and Windows refuses the keyboard connection, remove/forget the phone once in Windows Bluetooth settings (and forget the PC in Android Bluetooth settings), then re-pair while **KeyTap Vault** is open so Windows caches the HID Keyboard profile cleanly.
 
 ### Daily Reconnection & Switching PCs
-- **Auto-reconnect:** Once paired and connected to a computer, **KeyTap Vault** remembers that computer and automatically reconnects whenever you unlock the vault.
-- **One computer at a time:** KeyTap Vault only connects to **one host computer at a time**. The device picker filters your paired Bluetooth list to **Computers only** so earbuds, speakers, and watches stay out of the way.
-  - *Tip:* If a USB Bluetooth dongle on Windows doesn't advertise itself as a computer, expand **"PC not listed? Show other paired devices"** at the bottom of the Connect PC sheet.
-- **Disconnect / Switch:** Tap **Disconnect** on the green status card, then tap **Connect PC** to select a different computer.
+- **Auto-reconnect:** Once connected to a computer, **KeyTap Vault** remembers that computer and silently reconnects whenever you unlock the vault.
+- **One computer at a time:** KeyTap Vault connects to **one host computer at a time**. The picker filters paired devices to **Computers only** so earbuds, speakers, and watches stay out of the way.
+  - *Tip:* If a generic USB Bluetooth dongle on Windows doesn't report the computer device class, tap **"PC not listed? Show other paired devices"** at the bottom of the Connect PC sheet.
+- **Disconnect / Switch PC:** Tap **Disconnect** on the green status card, then tap **Connect PC** and pick another computer.
 
 ---
 
@@ -108,3 +123,4 @@ Need to transfer a URL, code snippet, one-time token, or paragraph from your pho
 | **"Unsupported characters" error when saving/sending** | Only standard printable US ASCII characters (plus spaces, tabs, and newlines for text blocks) can be sent over a US HID keyboard layout. Remove emojis or non-ASCII symbols (`£`, `€`, etc.). |
 | **"Key invalidated" warning on launch** | Android invalidates hardware-bound biometric keys whenever fingerprints are added or removed in system Settings. Tap **Reset Vault & Start Fresh** to generate a new key and re-enter your slots. |
 | **Bluetooth keyboard won't reconnect after PC sleep** | Wake your Windows PC, make sure Bluetooth is enabled on both devices, then tap **Connect PC** and select your computer. If needed, toggle Bluetooth off and back on on your phone. |
+| **Windows paired to phone, but keystrokes don't appear** | Remove the phone from Windows Bluetooth settings and remove the PC from Android Bluetooth settings, then re-pair while **KeyTap Vault** is open and unlocked so Windows registers the HID Keyboard service. |
