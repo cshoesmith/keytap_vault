@@ -17,6 +17,7 @@ An offline, fingerprint-protected Android password safe that stores up to **9 en
 - **[Architecture & Security Whitepaper](docs/ARCHITECTURE_AND_SECURITY.md)** — Key hierarchy, AES-256-GCM envelope encryption, Bluetooth HID protocol, and threat model.
 - **[Privacy Policy](docs/PRIVACY_POLICY.md)** — Play Store–ready privacy policy (100% offline, zero data collection).
 - **[Google Play Store Submission Kit](docs/PLAY_STORE_LISTING.md)** — Store copy, Data Safety answers, visual assets, and `.aab` release steps.
+- **[Launch To-Do Checklist](TODO.md)** — Step-by-step release signing, privacy policy hosting, and Play Console submission tasks.
 - **[Changelog](docs/CHANGELOG.md)** & **[Documentation Sync Policy](AGENTS.md)** — Keeps all docs and visuals synchronized on every app update.
 
 ## Features
