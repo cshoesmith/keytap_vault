@@ -1,6 +1,10 @@
 # KeyTap Vault — User Guide
 
+![KeyTap Vault Feature Banner](images/playstore-feature-graphic.png)
+
 **KeyTap Vault** *(by Craftbeers.app)* turns your Android phone into a fingerprint-protected, hardware-encrypted **Bluetooth keyboard** for your Windows PC. Store up to **9 frequently used passwords** offline on your phone and type them directly into any Windows login screen or application—without installing any software or drivers on your PC.
+
+![How KeyTap Vault Works](images/guide-how-it-works.png)
 
 ---
 
@@ -45,6 +49,8 @@
 
 ## 4. Managing Your 9 Password Slots
 
+<img src="images/guide-vault-demo.png" alt="KeyTap Vault 9-Slot Pad connected to DESKTOP-WIN11" width="320" />
+
 The main vault displays a **3×3 grid** (Slots `1` through `9`):
 
 - **Add a slot:** Tap any **Empty (`+`)** tile.
@@ -68,6 +74,8 @@ The main vault displays a **3×3 grid** (Slots `1` through `9`):
 ---
 
 ## 6. Sending Temporary Text Blocks to Your PC
+
+<img src="images/guide-send-text-demo.png" alt="Send Text to PC modal sitting cleanly above the soft keyboard" width="320" />
 
 Need to transfer a URL, code snippet, one-time token, or paragraph from your phone to Windows without saving it in a password slot?
 

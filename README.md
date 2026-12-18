@@ -1,18 +1,23 @@
 # KeyTap Vault — *by Craftbeers.app*
 
+![KeyTap Vault Feature Graphic](docs/images/playstore-feature-graphic.png)
+
 An offline, fingerprint-protected Android password safe that stores up to **9 encrypted passwords** and types them directly into a **Windows PC** over Bluetooth as a standard HID keyboard—no drivers or Windows companion software required.
 
 ## Screenshots
 
-| Startup Splash | Fingerprint Lock | 9-Slot Vault (Connected) |
-| :---: | :---: | :---: |
-| ![Splash Screen](docs/splash.png) | ![Lock Screen](docs/lock.png) | ![Vault Screen](docs/vault.png) |
+| 9-Slot Vault (Connected) | Send Text Block to PC |
+| :---: | :---: |
+| ![Vault Screen](docs/images/guide-vault-demo.png) | ![Send Text Modal](docs/images/guide-send-text-demo.png) |
+
+![How KeyTap Vault Works](docs/images/guide-how-it-works.png)
 
 ## Documentation
-- **[User Guide & Troubleshooting](docs/USER_GUIDE.md)** — Setup, Windows pairing, slot management, text blocks, and FAQ.
+- **[User Guide & Troubleshooting](docs/USER_GUIDE.md)** — Illustrated guide covering setup, Windows pairing, slot management, text blocks, and FAQ.
 - **[Architecture & Security Whitepaper](docs/ARCHITECTURE_AND_SECURITY.md)** — Key hierarchy, AES-256-GCM envelope encryption, Bluetooth HID protocol, and threat model.
 - **[Privacy Policy](docs/PRIVACY_POLICY.md)** — Play Store–ready privacy policy (100% offline, zero data collection).
-- **[Google Play Store Submission Kit](docs/PLAY_STORE_LISTING.md)** — Store copy, Data Safety answers, asset checklist, and `.aab` release steps.
+- **[Google Play Store Submission Kit](docs/PLAY_STORE_LISTING.md)** — Store copy, Data Safety answers, visual assets, and `.aab` release steps.
+- **[Changelog](docs/CHANGELOG.md)** & **[Documentation Sync Policy](AGENTS.md)** — Keeps all docs and visuals synchronized on every app update.
 
 ## Features
 - **9 Encrypted Password Slots (3×3 Pad):** Tap any configured slot to type its password directly into the focused field on Windows, with an optional **Press Enter after typing** toggle per slot.

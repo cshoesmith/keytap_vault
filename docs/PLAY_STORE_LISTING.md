@@ -66,15 +66,15 @@ If Google Play reviewers ask about Bluetooth permissions or testing:
 | Asset | Required Size / Format | Status |
 | :--- | :--- | :--- |
 | **App Icon (High-Res)** | `512 × 512 px` PNG (32-bit, no alpha transparency) | Export from `ic_launcher_background.xml` + `ic_launcher_foreground.xml` |
-| **Feature Graphic** | `1024 × 500 px` PNG or JPG | Create banner with logo + *"KeyTap Vault — Encrypted Bluetooth Password Keyboard"* |
-| **Phone Screenshots** | Min 2 (up to 8), 16:9 or 9:16 PNG/JPG | Ready in `docs/splash.png`, `docs/lock.png`, `docs/vault.png` *(recommend re-capturing `vault.png` with generic labels like `Windows Login` / `Work VPN` and generic PC name before uploading publicly!)* |
+| **Feature Graphic** | `1024 × 500 px` PNG or JPG | **Ready:** `docs/images/playstore-feature-graphic.png` (`1024 × 500` PNG) |
+| **Phone Screenshots** | Min 2 (up to 8), 16:9 or 9:16 PNG/JPG | **Ready (sanitized demo data):** `docs/images/guide-vault-demo.png` & `docs/images/guide-send-text-demo.png` (plus `docs/images/guide-how-it-works.png` for docs/promo) |
 
 ---
 
 ## 5. Pre-Submission Technical Checklist
 
 1. **Privacy Check on Public Screenshots:**
-   - Notice `docs/vault.png` currently shows your real PC hostname (`W-J924SB4`) and slot labels (`vpn`, `evelynpc`). Before uploading screenshots to the public Play Store, consider capturing a clean demo screenshot with generic labels (`Windows Login`, `Work VPN`, `GitHub`) and a generic PC name (`DESKTOP-WIN11`).
+   - Upload the sanitized demo screenshots from `docs/images/` (`guide-vault-demo.png`, `guide-send-text-demo.png`, and `playstore-feature-graphic.png`) rather than raw captures containing personal PC hostnames or slot labels.
 2. **Generate a Release Signing Keystore (`.jks`)** *(keep private & backed up safely — NEVER commit to Git!)*:
    ```powershell
    keytool -genkey -v -keystore keytap-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias keytap-release
