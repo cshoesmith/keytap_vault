@@ -65,7 +65,7 @@ If Google Play reviewers ask about Bluetooth permissions or testing:
 
 | Asset | Required Size / Format | Status |
 | :--- | :--- | :--- |
-| **App Icon (High-Res)** | `512 × 512 px` PNG (32-bit, no alpha transparency) | Export from `ic_launcher_background.xml` + `ic_launcher_foreground.xml` |
+| **App Icon (High-Res)** | `512 × 512 px` PNG (32-bit, no alpha transparency) | **Ready:** `docs/images/playstore-icon-512.png` (`512 × 512` opaque PNG) |
 | **Feature Graphic** | `1024 × 500 px` PNG or JPG | **Ready:** `docs/images/playstore-feature-graphic.png` (`1024 × 500` PNG) |
 | **Phone Screenshots** | Min 2 (up to 8), 16:9 or 9:16 PNG/JPG | **Ready (sanitized demo data):** `docs/images/guide-vault-demo.png` & `docs/images/guide-send-text-demo.png` (plus `docs/images/guide-how-it-works.png` for docs/promo) |
 
@@ -75,19 +75,22 @@ If Google Play reviewers ask about Bluetooth permissions or testing:
 
 1. **Privacy Check on Public Screenshots:**
    - Upload the sanitized demo screenshots from `docs/images/` (`guide-vault-demo.png`, `guide-send-text-demo.png`, and `playstore-feature-graphic.png`) rather than raw captures containing personal PC hostnames or slot labels.
-2. **Generate a Release Signing Keystore (`.jks`)** *(keep private & backed up safely — NEVER commit to Git!)*:
+2. **Generate Your Private Release Upload Keystore (`.jks`)** *(store outside this repo & back up securely — NEVER commit to Git!)*:
    ```powershell
-   keytool -genkey -v -keystore keytap-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias keytap-release
+   New-Item -ItemType Directory -Force -Path "$env:USERPROFILE\keystores" | Out-Null
+   keytool -genkey -v -keystore "$env:USERPROFILE\keystores\keytap-release.jks" -keyalg RSA -keysize 2048 -validity 10000 -alias keytap-release
    ```
-3. **Configure `signingConfigs.release`** in `app/build.gradle.kts` (reading keystore password/path from `local.properties` or environment variables—never hardcoding secrets in source).
+3. **Create `keystore.properties` (already git-ignored):**
+   - Copy `keystore.properties.example` to `keystore.properties` in the `bt-password-safe` folder and enter your keystore path, alias, and passwords. (`app/build.gradle.kts` automatically loads it for `release` builds.)
 4. **Update `versionCode` & `versionName`** in `app/build.gradle.kts` (currently `versionCode = 1`, `versionName = "1.0.0"`).
 5. **Verify `targetSdk = 35`** (meets Google Play's current target API level requirement).
-6. **Build Signed Android App Bundle (`.aab`):**
+6. **Build Your Signed Android App Bundle (`.aab`):**
    ```powershell
-   .\gradlew.bat bundleRelease
+   .\gradlew.bat testDebugUnitTest bundleRelease
    ```
-   *(Google Play requires `.aab` rather than `.apk` for new submissions; enroll in **Play App Signing** in Play Console.)*
-7. **Test the Release Build on Device:**
-   - Verify R8/ProGuard minification (`isMinifyEnabled = true`, `isShrinkResources = true`) does not strip anything needed by `BiometricPrompt`, Compose, or `BluetoothHidDevice`.
+   - Output path when building inside OneDrive: `%TEMP%\KeyTapVault-build\app\outputs\bundle\release\app-release.aab` *(otherwise `app\build\outputs\bundle\release\app-release.aab`)*.
+   - Upload `app-release.aab` in Google Play Console and enroll in **Play App Signing**.
+7. **Test the Signed Release APK on Your Phone:**
+   - Run `.\gradlew.bat assembleRelease` and install the signed release APK on your phone to verify R8-minified Biometrics + Bluetooth HID end-to-end before submitting.
 8. **Personal Developer Account Requirement:**
    - Note that new personal Google Play developer accounts created after Nov 2023 must run a **14-day closed test with at least 12 opted-in testers** before requesting production access.
