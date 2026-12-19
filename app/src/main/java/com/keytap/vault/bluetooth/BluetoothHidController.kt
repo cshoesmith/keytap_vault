@@ -764,9 +764,9 @@ class BluetoothHidController(context: Context) {
         private const val REPORT_ID_KEYBOARD: Byte = 0x01
         private const val CAPS_LOCK_LED_BIT = 0x02
         private const val KEY_DELAY_MS = 18L
-        private const val FAST_KEY_DOWN_DELAY_MS = 7L
-        private const val FAST_KEY_UP_DELAY_MS = 6L
-        private const val FAST_SETTLE_DELAY_MS = 9L
+        private const val FAST_KEY_DOWN_DELAY_MS = 13L
+        private const val FAST_KEY_UP_DELAY_MS = 13L
+        private const val FAST_SETTLE_DELAY_MS = 15L
 
         private val EMPTY_REPORT = ByteArray(8)
 
