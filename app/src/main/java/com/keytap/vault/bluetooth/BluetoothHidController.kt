@@ -637,6 +637,11 @@ class BluetoothHidController(context: Context) {
                     for (i in keyStrokes.indices) {
                         val stroke = keyStrokes[i]
                         val nextStroke = keyStrokes.getOrNull(i + 1)
+                        val needsExplicitRelease = !fastMode ||
+                            nextStroke == null ||
+                            nextStroke.keyCode == stroke.keyCode ||
+                            nextStroke.modifier != stroke.modifier ||
+                            stroke.keyCode == HidKeyMap.KEY_ENTER
                         val needsExtraSettle = fastMode && (
                             stroke.keyCode == HidKeyMap.KEY_ENTER ||
                                 nextStroke?.keyCode == stroke.keyCode
@@ -651,16 +656,23 @@ class BluetoothHidController(context: Context) {
                                 IllegalStateException("Lost Bluetooth connection while typing.")
                             )
                         }
-                        delay(downDelayMs)
 
-                        val upOk = proxy.sendReport(target, REPORT_ID_KEYBOARD.toInt(), EMPTY_REPORT)
-                        if (!upOk) {
-                            return@withContext Result.failure(
-                                IllegalStateException("Lost Bluetooth connection while releasing key.")
-                            )
+                        if (needsExplicitRelease) {
+                            delay(downDelayMs)
+                            val upOk = proxy.sendReport(target, REPORT_ID_KEYBOARD.toInt(), EMPTY_REPORT)
+                            if (!upOk) {
+                                return@withContext Result.failure(
+                                    IllegalStateException("Lost Bluetooth connection while releasing key.")
+                                )
+                            }
+                            onProgress?.invoke(i + 1, keyStrokes.size)
+                            delay(if (needsExtraSettle) FAST_SETTLE_DELAY_MS else upDelayMs)
+                        } else {
+                            // Next packet with a different keycode and same modifier atomically
+                            // releases this key and presses the next in a single HID report.
+                            onProgress?.invoke(i + 1, keyStrokes.size)
+                            delay(downDelayMs)
                         }
-                        onProgress?.invoke(i + 1, keyStrokes.size)
-                        delay(if (needsExtraSettle) FAST_SETTLE_DELAY_MS else upDelayMs)
                     }
                     Result.success(Unit)
                 } finally {
@@ -754,7 +766,7 @@ class BluetoothHidController(context: Context) {
         private const val KEY_DELAY_MS = 18L
         private const val FAST_KEY_DOWN_DELAY_MS = 7L
         private const val FAST_KEY_UP_DELAY_MS = 6L
-        private const val FAST_SETTLE_DELAY_MS = 12L
+        private const val FAST_SETTLE_DELAY_MS = 9L
 
         private val EMPTY_REPORT = ByteArray(8)
 

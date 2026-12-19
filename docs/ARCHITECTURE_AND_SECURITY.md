@@ -81,7 +81,7 @@ KeyTap Vault uses Android's official `android.bluetooth.BluetoothHidDevice` API 
 - **Keystroke Timing & Safety:**
   - Serialized via a coroutine `Mutex` so concurrent taps cannot interleave reports.
   - **Password Mode:** `18 ms` key-down / `18 ms` key-up for maximum compatibility across Windows Lock Screen, UAC, and remote desktop dialogs.
-  - **Fast Text Block Mode:** `7 ms` key-down / `6 ms` key-up (~75 chars/sec) with a `12 ms` settle pause on repeated consecutive keycodes and `Enter` (`0x28`), plus live per-character progress reporting and cooperative coroutine cancellation (**Stop** button).
+  - **Fast Text Block Mode:** Single-packet HID state transitions (`7 ms` per key) for consecutive distinct keycodes sharing the same modifier (~120–140 chars/sec), automatically inserting an explicit key-up report (`6–9 ms`) only on repeated consecutive keycodes, Shift/modifier transitions, `Enter` (`0x28`), and the final character, plus live per-character progress reporting and cooperative coroutine cancellation (**Stop** button).
   - Guaranteed `EMPTY_REPORT` (`ByteArray(8)`) release in a `finally` block so no modifier or key can ever remain stuck on Windows, even on mid-stream cancellation or disconnect.
 - **Single-Host Policy & Lifecycle Recovery:**
   - Enforces a single connected PC at a time, filters paired devices to `BluetoothClass.Device.Major.COMPUTER` by default, listens to `ACTION_BOND_STATE_CHANGED` and `ACTION_STATE_CHANGED`, automatically retries transient `registerApp()` failures, and checks `proxy.getConnectionState()` with a settle delay during silent auto-reconnect.
